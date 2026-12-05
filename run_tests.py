@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """
-CLI Test Runner & Orchestrator for the Manufacturing ERP REST API & Frontend E2E test suites.
+CLI Test Runner & Orchestrator for the Manufacturing ERP REST API, Frontend E2E & BDD (Cucumber) test suites.
 
 Allows running individual team member test suites (`aleksander` / `lukasz` / `all`)
-and selecting the test layer (`api` / `frontend` / `all`), automatically generating
-a self-contained HTML report.
+and selecting the test layer (`api` / `frontend` / `bdd` / `all`), automatically generating
+a self-contained HTML report and (for BDD runs) an official Cucumber JSON report.
 
 Usage examples:
-    python run_tests.py                                   # Runs Aleksander's API (8) + Frontend (4) tests
+    python run_tests.py                                   # Runs Aleksander's API (8) + UI (4) + BDD (4) tests
+    python run_tests.py --layer bdd                       # Runs Aleksander's BDD (Cucumber) scenarios
     python run_tests.py --layer frontend                  # Runs Aleksander's 4 Frontend E2E tests
     python run_tests.py --layer api                       # Runs Aleksander's 8 REST API tests
-    python run_tests.py --suite lukasz --layer frontend   # Runs Lukasz Murza's Frontend E2E suite
-    python run_tests.py --suite all --layer all           # Runs all team API & Frontend suites
+    python run_tests.py --suite lukasz --layer bdd        # Runs Lukasz Murza's BDD (Cucumber) suite
+    python run_tests.py --suite all --layer all           # Runs all team API, UI & BDD suites
     python run_tests.py --base-url http://localhost:8080  # Points against live Java server
 """
 
@@ -29,21 +30,34 @@ SUITE_MATRIX: dict[str, dict[str, list[str]]] = {
     "aleksander": {
         "api": ["tests/test_api_aleksander.py"],
         "frontend": ["tests/test_frontend_aleksander.py"],
-        "all": ["tests/test_api_aleksander.py", "tests/test_frontend_aleksander.py"],
+        "bdd": ["tests/bdd/test_bdd_aleksander.py"],
+        "all": [
+            "tests/test_api_aleksander.py",
+            "tests/test_frontend_aleksander.py",
+            "tests/bdd/test_bdd_aleksander.py",
+        ],
     },
     "lukasz": {
         "api": ["tests/test_api_lukasz.py"],
         "frontend": ["tests/test_frontend_lukasz.py"],
-        "all": ["tests/test_api_lukasz.py", "tests/test_frontend_lukasz.py"],
+        "bdd": ["tests/bdd/test_bdd_lukasz.py"],
+        "all": [
+            "tests/test_api_lukasz.py",
+            "tests/test_frontend_lukasz.py",
+            "tests/bdd/test_bdd_lukasz.py",
+        ],
     },
     "all": {
         "api": ["tests/test_api_aleksander.py", "tests/test_api_lukasz.py"],
         "frontend": ["tests/test_frontend_aleksander.py", "tests/test_frontend_lukasz.py"],
+        "bdd": ["tests/bdd/test_bdd_aleksander.py", "tests/bdd/test_bdd_lukasz.py"],
         "all": [
             "tests/test_api_aleksander.py",
             "tests/test_frontend_aleksander.py",
+            "tests/bdd/test_bdd_aleksander.py",
             "tests/test_api_lukasz.py",
             "tests/test_frontend_lukasz.py",
+            "tests/bdd/test_bdd_lukasz.py",
         ],
     },
 }
@@ -51,7 +65,7 @@ SUITE_MATRIX: dict[str, dict[str, list[str]]] = {
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="REST API & Frontend E2E Test Orchestrator for Manufacturing ERP."
+        description="REST API, Frontend E2E & BDD (Cucumber) Test Orchestrator for Manufacturing ERP."
     )
     parser.add_argument(
         "--suite",
@@ -61,9 +75,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--layer",
-        choices=["api", "frontend", "ui", "all"],
+        choices=["api", "frontend", "ui", "bdd", "cucumber", "all"],
         default="all",
-        help="Select which test layer to execute: api, frontend, or all (default: all).",
+        help="Select which test layer to execute: api, frontend/ui, bdd/cucumber, or all (default: all).",
     )
     parser.add_argument(
         "--base-url",
@@ -79,8 +93,16 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--backend-mode", choices=["auto", "live", "reference"], default=None,
         help="live requires ERP; reference is an explicit test double; auto preserves legacy detection.",
     )
-    parser.add_argument("--collect-only", action="store_true", help="Collect tests without execution or overwriting the HTML report.")
-    parser.add_argument("--ui-channel", choices=["chrome", "msedge", "chromium"], help="Select the UI browser explicitly.")
+    parser.add_argument(
+        "--collect-only",
+        action="store_true",
+        help="Collect tests without execution or overwriting the HTML report.",
+    )
+    parser.add_argument(
+        "--ui-channel",
+        choices=["chrome", "msedge", "chromium"],
+        help="Select the UI browser explicitly.",
+    )
     parser.add_argument(
         "--headed",
         action="store_true",
@@ -91,9 +113,16 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         default="reports/api_test_report.html",
         help="Output path for the generated HTML test report.",
     )
+    parser.add_argument(
+        "--cucumber-json",
+        default="reports/cucumber_report.json",
+        help="Output path for the generated Cucumber JSON report when running BDD tests.",
+    )
     args = parser.parse_args(argv)
     if args.layer == "ui":
         args.layer = "frontend"
+    elif args.layer == "cucumber":
+        args.layer = "bdd"
     return args
 
 
@@ -118,6 +147,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     report_path = pathlib.Path(args.html_report)
     report_path.parent.mkdir(parents=True, exist_ok=True)
+    cucumber_path = pathlib.Path(args.cucumber_json)
 
     target_files = [str(ROOT / path) for path in SUITE_MATRIX[args.suite][args.layer]]
     pytest_args = [
@@ -128,6 +158,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         pytest_args.append("--collect-only")
     else:
         pytest_args.extend([f"--html={report_path}", "--self-contained-html"])
+        if args.layer in ("bdd", "all"):
+            cucumber_path.parent.mkdir(parents=True, exist_ok=True)
+            pytest_args.append(f"--cucumberjson={cucumber_path}")
 
     print("=" * 78)
     print(
@@ -139,6 +172,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     print("-" * 78)
     if not args.collect_only and report_path.exists():
         print(f" HTML report path: {report_path.resolve()}")
+    if not args.collect_only and args.layer in ("bdd", "all") and cucumber_path.exists():
+        print(f" Cucumber JSON report path: {cucumber_path.resolve()}")
     print("=" * 78)
     return int(exit_code)
 

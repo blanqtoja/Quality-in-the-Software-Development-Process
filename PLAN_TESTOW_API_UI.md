@@ -1,30 +1,28 @@
-# Plan Testów - Manufacturing ERP: API i UI
+# Plan Testów - Manufacturing ERP: API, UI oraz BDD (Cucumber)
 
 ## 1. Zakres, źródła i wymagania
 
-Stan na 22.11.2026. Zespół: Aleksander Kaźmierczak (251544), Łukasz Murza (251592).
-Nowa implementacja w tej gałęzi obejmuje wyłącznie cztery testy UI Łukasza.
-Istniejące 16 testów API i cztery testy UI Aleksandra zostały uwzględnione ze stanu
-`main` (`af43160fc201760d3d49d66c8f6a4a2b615c9ed0`), bez przepisywania jego testów.
-Wspólny katalog obejmuje zatem **16 API + 8 UI**, przy zachowaniu autorstwa.
+Stan na 05.12.2026. Zespół: Aleksander Kaźmierczak (251544), Łukasz Murza (251592).
+Wspólny katalog testów w jednym repozytorium obejmuje obecnie **16 API + 8 UI + 4 BDD**
+(dla BDD: 4 scenariusze Aleksandra Kaźmierczaka — 6 wykonań z uwzględnieniem `Scenario Outline` + gotowa
+architektura i biblioteka kroków dla min. 3 scenariuszy Łukasza Murzy).
 
-Podstawa: zadanie 3, scenariusze zadania 1 z `Plan_Testow_ERPSystem_Nowy.docx`
-oraz wzory planu/raportu z `Zasoby/Zasoby`. Prowadzący zaakceptował GET/POST
-zamiast PUT/DELETE w zadaniu 2. Zakres zadania 3: po co najmniej cztery opisane
-i zaimplementowane przypadki UI na osobę, powiązane ze scenariuszami, w jednym
-spójnym projekcie. Nie deklaruje się pokrycia całych scenariuszy jednym testem.
+Podstawa:
+- zadanie 1 (scenariusze `SC-*` w `Plan_Testow_ERPSystem_Nowy.docx`),
+- zadanie 2 (REST API: po 8 przypadków na osobę — 4 GET i 4 POST),
+- zadanie 3 (Frontend UI: po 4 przypadki na osobę we wspólnym Playwright POM),
+- zadanie 5 (BDD / Cucumber: min. 3 przypadki na osobę w jednym wspólnym projekcie z aktualizacją Planu Testów).
 
-Standard identyfikatorów: `TC-{API|UI}-{AK|LM}-{01..NN}`. Identyfikatory `SC-*`
-pozostają identyfikatorami scenariuszy. Poprzednie ID Łukasza mają mapowanie
-w raporcie migracji; nie służą już jako aktywne identyfikatory przypadków.
+Standard identyfikatorów: `TC-{API|UI|BDD}-{AK|LM}-{01..NN}`. Identyfikatory `SC-*`
+pozostają identyfikatorami scenariuszy biznesowych.
 
-Źródłem wszystkich tabel jest `docs/test_cases.json`. Generator odtwarza ten plan,
-`PRZYPADKI_TESTOWE_API.md` i oba dokumenty DOCX w jednolitym formacie siedmiu kolumn.
-Formatowanie Worda jest przejmowane z dokumentów `main`, a nie z nowego szablonu.
+Źródłem wszystkich tabel jest `docs/test_cases.json`. Generator `tools/build-test-plan.py`
+odtwarza ten plan, `PRZYPADKI_TESTOWE_API.md` oraz oba dokumenty Word (`.docx`) w jednolitym
+układzie siedmiu kolumn przy zachowaniu bazowych definicji stylów `word/styles.xml`.
 
 ## 2. Przypadki REST API - Aleksander Kaźmierczak
 
-| ID | Kto odpowiada | Priorytet | Metoda / Endpoint lub widok UI | Warunki wstępne | Warunki końcowe | Kroki jakie będą wykonane |
+| ID | Kto odpowiada | Priorytet | Metoda / Endpoint, widok UI lub scenariusz BDD | Warunki wstępne | Warunki końcowe | Kroki jakie będą wykonane |
 |---|---|---|---|---|---|---|
 | **TC-API-AK-01** | Aleksander Kaźmierczak (251544) | **P0** (Krytyczny) | `GET /api/reporting/reconciliation`<br>*(Happy Path)* | 1. Uruchomiony serwer REST API systemu ERP.<br>2. Klient uwierzytelniony tokenem JWT dla roli `ACCOUNTANT`.<br>3. Spójny stan początkowy Księgi Głównej i podksiąg. | System zwraca kompletny raport uzgodnienia ze statusem `200 OK`, potwierdzając równowagę bilansową. Stan bazy danych pozostaje niezmieniony. | 1. Pobierz token JWT dla roli `ACCOUNTANT` (`POST /api/auth/login`).<br>2. Wyślij żądanie `GET /api/reporting/reconciliation` z nagłówkiem `Authorization: Bearer <token>`.<br>3. Zweryfikuj kod statusu HTTP `200 OK` i nagłówek `application/json`.<br>4. Zwaliduj odpowiedź modelem Pydantic `ReconciliationReportModel`.<br>5. Sprawdź flagi `healthy == True`, `trialBalanceBalanced == True` oraz `reconciled == True` i równość `subledger == glControl` (`Decimal`) dla każdej podksięgi. |
 | **TC-API-AK-02** | Aleksander Kaźmierczak (251544) | **P1** (Wysoki) | `GET /api/masterdata/items/by-sku`<br>*(Happy Path)* | 1. Działający serwer REST API.<br>2. Klient uwierzytelniony tokenem roli `ADMIN`.<br>3. Istniejący w bazie towar testowy utworzony przez fixturę `seeded_item` o znanym kodzie `sku`. | Zwrócono poprawne szczegóły szukanego towaru (`200 OK`). Brak modyfikacji stanu bazy danych. | 1. Przygotuj towar testowy z unikalnym kodem `sku` poprzez fixturę.<br>2. Wyślij żądanie `GET /api/masterdata/items/by-sku?sku=<sku>`.<br>3. Zweryfikuj kod statusu HTTP `200 OK`.<br>4. Zwaliduj strukturę odpowiedzi modelem `ItemResponseModel`.<br>5. Porównaj pola `id`, `sku`, `name`, `itemType` oraz `standardCost` (`Decimal`) z obiektem źródłowym. |
@@ -37,7 +35,7 @@ Formatowanie Worda jest przejmowane z dokumentów `main`, a nie z nowego szablon
 
 ## 3. Przypadki REST API - Łukasz Murza
 
-| ID | Kto odpowiada | Priorytet | Metoda / Endpoint lub widok UI | Warunki wstępne | Warunki końcowe | Kroki jakie będą wykonane |
+| ID | Kto odpowiada | Priorytet | Metoda / Endpoint, widok UI lub scenariusz BDD | Warunki wstępne | Warunki końcowe | Kroki jakie będą wykonane |
 |---|---|---|---|---|---|---|
 | **TC-API-LM-01** | Łukasz Murza (`251592`) | **P1** (Wysoki) | `GET /api/auth/me`<br>*(Happy Path)* | 1. Działający serwer REST API.<br>2. Konto `admin` jest dostępne.<br>3. Klient uwierzytelniony tokenem JWT dla roli `ADMIN`. | System zwraca poprawny profil administratora (`200 OK`). Stan systemu pozostaje niezmieniony. | 1. Wyślij żądanie `GET /api/auth/me`.<br>2. Zweryfikuj status `200 OK` i nagłówek JSON.<br>3. Zwaliduj odpowiedź modelem `CurrentUserResponseModel`.<br>4. Sprawdź `username == "admin"` oraz role `ADMIN`, `ACCOUNTANT`, `HR`, `SALES`, `WAREHOUSE`. |
 | **TC-API-LM-02** | Łukasz Murza (`251592`) | **P1** (Wysoki) | `GET /api/inventory/items/1/on-hand`<br>*(Happy Path)* | 1. Działający serwer REST API.<br>2. Istnieje towar `RM-DEMO` o ID `1`.<br>3. Klient uwierzytelniony jako `GUEST`. | System zwraca poprawny stan magazynowy (`200 OK`), a wartości finansowe są spójne. Stan magazynu pozostaje niezmieniony. | 1. Wyślij żądanie dla ID towaru `1`.<br>2. Zweryfikuj status `200 OK` i strukturę pięciu pól odpowiedzi.<br>3. Sprawdź SKU oraz wartości `onHandQty`, `avgUnitCost` i `totalValue` z użyciem `Decimal`.<br>4. Potwierdź zależność `totalValue == onHandQty * avgUnitCost`. |
@@ -50,7 +48,7 @@ Formatowanie Worda jest przejmowane z dokumentów `main`, a nie z nowego szablon
 
 ## 4. Przypadki Frontend UI - Aleksander Kaźmierczak
 
-| ID | Kto odpowiada | Priorytet | Metoda / Endpoint lub widok UI | Warunki wstępne | Warunki końcowe | Kroki jakie będą wykonane |
+| ID | Kto odpowiada | Priorytet | Metoda / Endpoint, widok UI lub scenariusz BDD | Warunki wstępne | Warunki końcowe | Kroki jakie będą wykonane |
 |---|---|---|---|---|---|---|
 | **TC-UI-AK-01** | Aleksander Kaźmierczak (251544) | **P0** (Krytyczny) | Widok `Dashboard` (`/`) — sekcja `ReconciliationHero`<br>*(Odpowiednik API: `TC-API-AK-01` `GET /api/reporting/reconciliation` — Happy Path)* | 1. Działający backend Spring Boot + PostgreSQL oraz zbudowana aplikacja SPA React 19.<br>2. Czysty kontekst przeglądarki Playwright (`erp.locale='en'`).<br>3. Spójny stan początkowy Księgi Głównej i podksiąg. | Dashboard potwierdza pełną równowagę bilansową (`Books reconcile`, `Trial balance balanced`, wszystkie podksięgi `Reconciled`, konta przejściowe `Cleared`). | 1. Otwórz `/login` i zaloguj się jako `accountant` (`LoginPage.login_as_role`).<br>2. Zweryfikuj przekierowanie na `/` oraz tożsamość `Signed in as accountant` (`ACCOUNTANT`).<br>3. Sprawdź nagłówek `Books reconcile` oraz zielony badge `Trial balance balanced`.<br>4. Zweryfikuj w tabeli podksiąg (`1200`, `2100`, `1310`, `1330`) ikony `Reconciled`.<br>5. Sprawdź w kartach kont przejściowych (`GR-IR`, `Deferred COGS`, `WIP`) ikony `Cleared`. |
 | **TC-UI-AK-02** | Aleksander Kaźmierczak (251544) | **P1** (Wysoki) | Nawigacja `AppShell` oraz `/audit` (`ForbiddenPage`)<br>*(Odpowiednik API: `TC-API-AK-04` `GET /api/audit` — Negative Path 403 RBAC)* | 1. Działający serwer backendu oraz frontend SPA z aktywną kontrolą uprawnień `<RequireRole role="ADMIN">`.<br>2. Niezalogowana sesja przeglądarki na ekranie `/login`. | Dostęp roli `GUEST` do Rejestru Audytowego zostaje zablokowany zarówno w nawigacji bocznej, jak i przy bezpośrednim wejściu URL (`403 Forbidden`). | 1. Otwórz `/login` i kliknij przycisk `Browse as guest (read-only)`.<br>2. Potwierdź zalogowanie jako `guest` na widoku Dashboard.<br>3. Sprawdź, że w menu bocznym `.mantine-AppShell-navbar` pozycja `Audit Trail` jest ukryta.<br>4. Wykonaj bezpośrednią nawigację pod adres `/audit`.<br>5. Zweryfikuj wyrenderowanie `ForbiddenPage` (nagłówek `403`, komunikat `You don't have the role required for this action.`) i kliknij `Back to dashboard`. |
@@ -59,51 +57,60 @@ Formatowanie Worda jest przejmowane z dokumentów `main`, a nie z nowego szablon
 
 ## 5. Przypadki Frontend UI - Łukasz Murza
 
-| ID | Kto odpowiada | Priorytet | Metoda / Endpoint lub widok UI | Warunki wstępne | Warunki końcowe | Kroki jakie będą wykonane |
+| ID | Kto odpowiada | Priorytet | Metoda / Endpoint, widok UI lub scenariusz BDD | Warunki wstępne | Warunki końcowe | Kroki jakie będą wykonane |
 |---|---|---|---|---|---|---|
 | **TC-UI-LM-01** | Łukasz Murza (251592) | **P1** (Wysoki) | Master Data / Partners<br>*(Negative Path)* | 1. Działające ERP i konto guest z pustą listą ról.<br>2. W bazie istnieje co najmniej jeden kontrahent demonstracyjny. | 1. Konkretny kontrahent z API jest widoczny w tabeli UI.<br>2. GUEST nie ma dostępu do formularza tworzenia kontrahenta.<br>Nie powstaje nowy kontrahent; kontekst przeglądarki jest zamykany po teście. | 1. Pobierz jako GUEST listę kontrahentów z API i zapamiętaj kod oraz nazwę pierwszego istniejącego rekordu.<br>2. Zaloguj się przez formularz jako guest i otwórz Master Data / Partners.<br>3. Sprawdź widoczność konkretnego kodu i nazwy kontrahenta w wierszu tabeli.<br>4. Sprawdź brak przycisku New partner i okna tworzenia. |
 | **TC-UI-LM-02** | Łukasz Murza (251592) | **P1** (Wysoki) | Ledger / Reversal<br>*(Negative Path)* | 1. Konto accountant z rolą ACCOUNTANT; wpis 999999999 nie istnieje, co potwierdza kontrolne GET 404. | 1. UI zgłasza brak wpisu; formularz wykonania storna nie jest udostępniony.<br>2. Nie powstaje żądanie zapisu w księdze.<br>Stan księgi pozostaje bez zmian. Pokryta jest ujemna ścieżka wyszukiwania do storna, a nie pełne poprawne odwrócenie zapisu. | 1. Potwierdź przez API brak wpisu 999999999 (404).<br>2. Zaloguj się jako accountant, otwórz Ledger i zakładkę Reversal.<br>3. Wpisz Entry no. = 999999999 i kliknij Load.<br>4. Sprawdź odpowiedź GET 404, komunikat No entry #999999999 i brak formularza Reverse entry / Reversal date.<br>5. Sprawdź, że nie wysłano żadnego POST do modułu Ledger. |
 | **TC-UI-LM-03** | Łukasz Murza (251592) | **P1** (Wysoki) | Purchasing / Purchase orders<br>*(Negative Path)* | 1. Działające ERP i konto warehouse z rolą WAREHOUSE.<br>2. Istnieje co najmniej jeden dostawca dostępny do wyboru. | 1. UI wyświetla błąd wymaganej kompletnej pozycji.<br>2. Okno pozostaje otwarte; żądanie tworzenia zamówienia nie jest wysyłane.<br>Nowe zamówienie zakupu nie powstaje. Przypadek obejmuje walidację początku P2P, nie cały cykl rozliczenia. | 1. Zaloguj się jako warehouse i otwórz Purchase orders.<br>2. Otwórz New purchase order i wybierz dostawcę.<br>3. Pozostaw pozycję bez towaru, ilości i ceny; kliknij Create.<br>4. Sprawdź komunikat Add at least one complete line i nadal otwarte okno.<br>5. Sprawdź brak POST /api/purchasing/purchase-orders. |
 | **TC-UI-LM-04** | Łukasz Murza (251592) | **P1** (Wysoki) | Reporting / Trial balance<br>*(Happy Path)* | 1. Działające ERP i konto accountant.<br>2. GET /api/reporting/trial-balance zwraca co najmniej jeden wiersz i sumy jako liczby dziesiętne. | 1. Raport jest widoczny; status, sumy i pierwszy wiersz są zgodne z odpowiedzią API.<br>2. Kwoty są pokazane z separatorem tysięcy i dwiema cyframi po przecinku.<br>Dane pozostają niezmienione. Test obejmuje bilans próbny ze scenariusza raportowania, nie pełne uzgodnienie wszystkich subledgerów. | 1. Zaloguj się jako accountant i otwórz Reports / Trial balance.<br>2. Przechwyć odpowiedź GET bilansu próbnego i sprawdź status 200 oraz niepustą listę.<br>3. Sprawdź aktywny panel raportu i zgodność oznaczenia Balanced/Unbalanced z odpowiedzią.<br>4. Porównaj sumy Winien/Ma w stopce tabeli z odpowiedzią API.<br>5. Porównaj nazwę oraz kwoty pierwszego konta w tabeli z API. |
 
-## 6. Wspólna architektura i wykonanie
+## 6. Przypadki BDD (Cucumber / Gherkin) - Aleksander Kaźmierczak
 
-API i UI korzystają z **Python + pytest + Playwright**, wspólnego klienta HTTPX,
-fabryki danych, modeli Pydantic i Page Object Model w `tests/pages/`.
-`tests/test_frontend_lukasz.py` zawiera cztery rzeczywiste testy zamiast szablonu.
-Nie ma drugiego runnera Node ani duplikatu POM w `ui/pages/`.
+| ID | Kto odpowiada | Priorytet | Metoda / Endpoint, widok UI lub scenariusz BDD | Warunki wstępne | Warunki końcowe | Kroki jakie będą wykonane |
+|---|---|---|---|---|---|---|
+| **TC-BDD-AK-01** | Aleksander Kaźmierczak (251544) | **P0** (Krytyczny) | Gherkin `Scenario` — `aleksander_erp_workflows.feature`<br>*(Happy Path — Księga Główna i Uzgodnienie)* | 1. Dostępne API systemu ERP (`Given the ERP API is available`).<br>2. Użytkownik uwierzytelniony jako `ACCOUNTANT`.<br>3. Zapisany początkowy stan zbilansowanego bilansu próbnego (`GET /api/ledger/trial-balance`). | Dekret zostaje zaksięgowany (`POSTED`), bilans próbny rośnie symetrycznie o `450.0000`, a raport uzgodnienia potwierdza spójność podksiąg z Księgą Główną. | 1. **Given** uwierzytelnij rolę `ACCOUNTANT` i zapisz bazowe sumy bilansu próbnego.<br>2. **When** zaksięguj dekret ręczny: Winien `1010` = `450.0000`, Ma `3100` = `450.0000`.<br>3. **Then** sprawdź status HTTP `201` oraz dekret ze statusem `POSTED` i sumą `450.0000` (`Decimal`).<br>4. **And** sprawdź przyrost obu sum bilansu próbnego o `450.0000` przy zachowaniu `balanced == True`.<br>5. **And** potwierdź zdrowy stan raportu uzgodnienia (`GET /api/reporting/reconciliation`). |
+| **TC-BDD-AK-02** | Aleksander Kaźmierczak (251544) | **P0** (Krytyczny) | Gherkin `Scenario` — `aleksander_erp_workflows.feature`<br>*(Negative Path — Odrzucenie 422 i Rollback)* | 1. Dostępne API systemu ERP.<br>2. Użytkownik uwierzytelniony jako `ACCOUNTANT`.<br>3. Zapisane sumy bazowe bilansu próbnego przed próbą księgowania. | Asymetryczny dekret zostaje atomowo odrzucony (`422`), a stan Księgi Głównej pozostaje nienaruszony (brak zapisu). | 1. **Given** uwierzytelnij rolę `ACCOUNTANT` i zapisz bazowe sumy bilansu próbnego.<br>2. **When** spróbuj zaksięgować niezbilansowany dekret: Winien `1010` = `250.0000`, Ma `4100` = `190.0000`.<br>3. **Then** zweryfikuj odrzucenie żądania kontraktem RFC 9457 (`status == 422`, `title == "Unprocessable Entity"` / `"Unprocessable Content"`).<br>4. **And** pobierz bilans próbny i potwierdź brak zmiany sum `totalDebit` i `totalCredit`. |
+| **TC-BDD-AK-03** | Aleksander Kaźmierczak (251544) | **P1** (Wysoki) | Gherkin `Scenario` — `aleksander_erp_workflows.feature`<br>*(Happy Path — Cykl Order-to-Cash: DRAFT → CONFIRMED)* | 1. Dostępne API systemu ERP.<br>2. W Master Data istnieją aktywny kontrahent oraz magazynowany surowiec utworzone krokiem `Given`.<br>3. Użytkownik uwierzytelniony jako `SALES`. | Zamówienie sprzedaży przechodzi poprawnie z `DRAFT` do `CONFIRMED` i jest trwale zapisane z zamówioną ilością `5.000000`. | 1. **Given** utwórz aktywnego kontrahenta oraz surowiec w Master Data i zaloguj rolę `SALES`.<br>2. **When** utwórz zamówienie sprzedaży na ilość `5.000000` w cenie jednostkowej `120.0000`.<br>3. **Then** zweryfikuj status HTTP `201` i status zamówienia `DRAFT`.<br>4. **When** zatwierdź utworzone zamówienie (`POST /api/sales/sales-orders/{id}/confirm`).<br>5. **Then** zweryfikuj status HTTP `200`, przejście statusu na `CONFIRMED` oraz trwałość w `GET /api/sales/sales-orders/{id}`. |
+| **TC-BDD-AK-04** | Aleksander Kaźmierczak (251544) | **P1** (Wysoki) | Gherkin `Scenario Outline` (`Examples`: 3 przypadki) — `aleksander_erp_workflows.feature`<br>*(Negative Path — Macierz RBAC 403 Forbidden)* | 1. Dostępne API systemu ERP z aktywną kontrolą dostępu RBAC.<br>2. Konta demonstracyjne nieposiadające uprawnień `ADMIN`: `GUEST` oraz `SALES`. | Wszystkie 3 kombinacje z tabeli `Examples` zostają zablokowane kodem `403 Forbidden` bez ujawnienia danych i bez modyfikacji bazy. | 1. **Given** uwierzytelnij klienta jako rolę `<role>` z tabeli `Examples` (`GUEST`, `SALES`).<br>2. **When** wyślij żądanie `<method>` pod chroniony zasób `<endpoint>` (`GET /api/audit`, `POST /api/masterdata/partners`).<br>3. **Then** zweryfikuj odrzucenie w standardzie RFC 9457 (`status == 403`, `title == "Forbidden"`, opis zawiera `permission`). |
+
+## 7. Przypadki BDD (Cucumber / Gherkin) - Łukasz Murza
+
+Szablon pliku Gherkin (`tests/bdd/features/lukasz_erp_workflows.feature`) oraz moduł wiążący (`tests/bdd/test_bdd_lukasz.py`) wraz ze wspólną biblioteką kroków (`tests/bdd/steps/`) są gotowe do dopisania min. 3 scenariuszy przez drugą osobę (seria `TC-BDD-LM-XX`).
+
+## 8. Wspólna architektura (API, UI, BDD / Cucumber) i wykonanie
+
+Wszystkie trzy warstwy (REST API, Frontend E2E oraz BDD / Cucumber) działają w **jednym spójnym projekcie**
+opartym o stos **Python + pytest + pytest-bdd (Gherkin/Cucumber) + Playwright + HTTPX + Pydantic**:
+
+- **Wspólna warstwa bazowa (`tests/`)**: `config.py` (role RBAC), `client.py` (klient HTTPX z JWT),
+  `models.py` (DTO Pydantic v2), `factories.py` (`TestDataFactory`), `assertions.py` (RFC 9457 i `Decimal`),
+  `local_erp_server.py` (deterministyczny tryb referencyjny) oraz `pages/` (Page Object Model dla React 19).
+- **Nowa warstwa BDD / Cucumber (`tests/bdd/`)**:
+  - `context.py` — typowany kontekst scenariusza `BddScenarioContext` (stan odpowiedzi, encje, snapshoty bilansu, automatyczne zamykanie klientów),
+  - `conftest.py` — fixtura `bdd_context`, hook `pytest_bdd_apply_tag` dla tagów `@TC-BDD-*` oraz automatyczna rejestracja kroków,
+  - `steps/` — współdzielone, reużywalne kroki `Given/When/Then` podzielone domenowo:
+    `auth_steps.py`, `masterdata_steps.py`, `ledger_steps.py`, `sales_purchasing_steps.py`, `assertion_steps.py`,
+  - `features/aleksander_erp_workflows.feature` & `test_bdd_aleksander.py` — 4 scenariusze Aleksandra (`TC-BDD-AK-01..04`, w tym `Background` i `Scenario Outline` z tabelą `Examples`),
+  - `features/lukasz_erp_workflows.feature` & `test_bdd_lukasz.py` — gotowy szablon i dokumentacja dostępnych kroków dla Łukasza (`TC-BDD-LM-01..03+`).
 
 ```powershell
 python -m pip install -r requirements-test.txt
-python -m playwright install chromium
 python tools/check-test-plan.py
-python run_tests.py --suite lukasz --layer frontend --collect-only
-python run_tests.py --suite all --layer frontend --collect-only
-python run_tests.py --suite all --layer all --collect-only
-python run_tests.py --suite lukasz --layer frontend --backend-mode live --base-url http://localhost:8080 --frontend-url http://localhost:8081
+
+# Uruchomienie testów BDD (Cucumber) z generacją raportu HTML oraz Cucumber JSON:
+python run_tests.py --suite aleksander --layer bdd
+python run_tests.py --suite lukasz --layer bdd
+python run_tests.py --suite all --layer bdd
+
+# Uruchomienie wszystkich warstw (API + UI + BDD):
+python run_tests.py --suite all --layer all --backend-mode live --base-url http://localhost:8080
 ```
 
-`--layer ui` jest aliasem `frontend`, a `--ui-base-url` aliasem `--frontend-url`.
-`--ui-channel chrome|msedge|chromium` wybiera przeglądarkę. Domyślny zestaw jest
-zgodny z runnerem `main` (Aleksander); wybór Łukasza wymaga `--suite lukasz`.
-`--suite all` uwzględnia obie osoby i osiem testów UI.
+`--layer cucumber` jest aliasem dla `--layer bdd`, a `--layer ui` aliasem dla `--layer frontend`.
+Każde uruchomienie warstwy `bdd` (lub `all`) zapisuje zarówno raport HTML (`--html-report`),
+jak i oficjalny raport w formacie **Cucumber JSON** (`--cucumber-json reports/cucumber_report.json`).
 
-Tryb `--backend-mode live` wymaga rzeczywistego ERP i nie przechodzi na symulator.
-`reference` jawnie wybiera istniejący model w pamięci. Domyślne `auto` zachowuje
-wykrywanie z `main`; rodzaj faktycznie użytego backendu trafia do metadanych raportu.
-Wynik na modelu referencyjnym nie potwierdza działania Spring Boot/PostgreSQL.
-Przy jawnym adresie frontendu API musi wskazywać jego rzeczywisty backend.
-
-Alternatywnie serwer SPA z `main` może podać zbudowane pliki React z
-`ERPSystem/frontend/dist` lub `ERP_FRONTEND_DIST`. Każdy test ma osobny kontekst
-przeglądarki, język EN i wyłączony onboarding. Logowanie pozostaje rzeczywiste.
-
-UI Łukasza wymaga kont guest/accountant/warehouse, istniejącego kontrahenta
-i dostawcy, niepustego bilansu oraz braku wpisu 999999999. Pozostałe wymagania
-wynikają z tabel przypadków obu osób. Testy Aleksandra mogą tworzyć dokumenty;
-używaj wydzielonej bazy testowej. Szczegóły konfiguracji są w README.
-
-## 7. Scenariusze i pokrycie UI
+## 9. Scenariusze zadania 1 i pokrycie (UI oraz BDD)
 
 | ID scenariusza | Moduł | Nazwa z zadania 1 |
 |---|---|---|
@@ -122,32 +129,28 @@ używaj wydzielonej bazy testowej. Szczegóły konfiguracji są w README.
 | SC-UI-01 | Frontend | Dostępność cyfrowa WCAG AA |
 | SC-REP-01 | Reporting | Raport uzgodnienia Hero Check |
 
-| Przypadek UI | Scenariusz zadania 1 | Pokryty zakres | Implementacja |
-|---|---|---|---|
-| TC-UI-AK-01 | SC-REP-01 | Raport uzgodnienia podksiąg i kont przejściowych w Dashboard. | `tests/test_frontend_aleksander.py::test_tc_ui_ak_01_reconciliation_hero_happy_path` |
-| TC-UI-AK-02 | SC-IAM-01 | Dostęp GUEST do Audit Trail. | `tests/test_frontend_aleksander.py::test_tc_ui_ak_02_guest_audit_trail_rbac_403_forbidden` |
-| TC-UI-AK-03 | SC-IAM-01 | Tworzenie kontrahenta przez ADMIN. | `tests/test_frontend_aleksander.py::test_tc_ui_ak_03_create_business_partner_modal_happy_path` |
-| TC-UI-AK-04 | SC-GL-01 | Blokada asymetrycznego dekretu i księgowanie poprawnego wpisu. | `tests/test_frontend_aleksander.py::test_tc_ui_ak_04_unbalanced_journal_entry_blocked_and_balanced_posted` |
-| TC-UI-LM-01 | SC-IAM-01 | Odczyt konkretnego kontrahenta i blokada tworzenia dla GUEST; inna funkcjonalność niż Audit Trail. | `tests/test_frontend_lukasz.py::test_tc_ui_lm_01_guest_reads_partner_without_create_action` |
-| TC-UI-LM-02 | SC-GL-03 | Wyłącznie ujemna ścieżka ładowania nieistniejącego wpisu do storna; nie powiela formularza Manual entry. | `tests/test_frontend_lukasz.py::test_tc_ui_lm_02_missing_reversal_entry_shows_error_without_write` |
-| TC-UI-LM-03 | SC-P2P-01 | Wyłącznie walidacja kompletności pozycji na początku P2P; nie pełny cykl zakupu. | `tests/test_frontend_lukasz.py::test_tc_ui_lm_03_purchase_order_requires_complete_line` |
-| TC-UI-LM-04 | SC-REP-01 | Wyłącznie prezentacja bilansu próbnego; nie Hero Check ani pełne uzgodnienie subledgerów. | `tests/test_frontend_lukasz.py::test_tc_ui_lm_04_trial_balance_matches_api_presentation` |
+| Przypadek | Warstwa | Scenariusz zadania 1 | Pokryty zakres | Implementacja |
+|---|---|---|---|---|
+| TC-UI-AK-01 | UI | SC-REP-01 | Raport uzgodnienia podksiąg i kont przejściowych w Dashboard. | `tests/test_frontend_aleksander.py::test_tc_ui_ak_01_reconciliation_hero_happy_path` |
+| TC-UI-AK-02 | UI | SC-IAM-01 | Dostęp GUEST do Audit Trail. | `tests/test_frontend_aleksander.py::test_tc_ui_ak_02_guest_audit_trail_rbac_403_forbidden` |
+| TC-UI-AK-03 | UI | SC-IAM-01 | Tworzenie kontrahenta przez ADMIN. | `tests/test_frontend_aleksander.py::test_tc_ui_ak_03_create_business_partner_modal_happy_path` |
+| TC-UI-AK-04 | UI | SC-GL-01 | Blokada asymetrycznego dekretu i księgowanie poprawnego wpisu. | `tests/test_frontend_aleksander.py::test_tc_ui_ak_04_unbalanced_journal_entry_blocked_and_balanced_posted` |
+| TC-UI-LM-01 | UI | SC-IAM-01 | Odczyt konkretnego kontrahenta i blokada tworzenia dla GUEST; inna funkcjonalność niż Audit Trail. | `tests/test_frontend_lukasz.py::test_tc_ui_lm_01_guest_reads_partner_without_create_action` |
+| TC-UI-LM-02 | UI | SC-GL-03 | Wyłącznie ujemna ścieżka ładowania nieistniejącego wpisu do storna; nie powiela formularza Manual entry. | `tests/test_frontend_lukasz.py::test_tc_ui_lm_02_missing_reversal_entry_shows_error_without_write` |
+| TC-UI-LM-03 | UI | SC-P2P-01 | Wyłącznie walidacja kompletności pozycji na początku P2P; nie pełny cykl zakupu. | `tests/test_frontend_lukasz.py::test_tc_ui_lm_03_purchase_order_requires_complete_line` |
+| TC-UI-LM-04 | UI | SC-REP-01 | Wyłącznie prezentacja bilansu próbnego; nie Hero Check ani pełne uzgodnienie subledgerów. | `tests/test_frontend_lukasz.py::test_tc_ui_lm_04_trial_balance_matches_api_presentation` |
+| TC-BDD-AK-01 | BDD | SC-GL-01 | Scenariusz BDD Cucumber weryfikujący podwójny zapis, przyrost bilansu próbnego i raport uzgodnienia (SC-GL-01 / SC-REP-01). | `tests/bdd/test_bdd_aleksander.py::test_tc_bdd_ak_01_balanced_journal_entry_preserves_reconciliation` |
+| TC-BDD-AK-02 | BDD | SC-GL-01 | Scenariusz BDD Cucumber weryfikujący atomowe odrzucenie niezbilansowanego zapisu księgowego i niezmienność bilansu. | `tests/bdd/test_bdd_aleksander.py::test_tc_bdd_ak_02_unbalanced_journal_entry_rejected_atomically` |
+| TC-BDD-AK-03 | BDD | SC-O2C-01 | Scenariusz BDD Cucumber pokrywający cykl tworzenia i zatwierdzania zamówienia sprzedaży (początek procesu O2C). | `tests/bdd/test_bdd_aleksander.py::test_tc_bdd_ak_03_sales_order_draft_to_confirmed_lifecycle` |
+| TC-BDD-AK-04 | BDD | SC-IAM-01 | Parametryzowany scenariusz BDD (`Scenario Outline` + `Examples`) weryfikujący macierz uprawnień RBAC dla chronionych zasobów. | `tests/bdd/test_bdd_aleksander.py::test_tc_bdd_ak_04_rbac_blocks_unauthorized_roles_matrix` |
 
-## 8. Kryteria wyjścia, metryki i artefakty
+## 10. Kryteria wyjścia, metryki i artefakty
 
-Plan i kod muszą zawierać po osiem API i cztery UI na osobę, bez kolizji ID.
-Każdy przypadek ma autora, priorytet, warunki, kroki, oczekiwania i powiązanie
-z funkcją. Opis zakresu przy scenariuszu UI nie oznacza pełnego jego pokrycia.
-Zmiana przypadku Łukasza nr 2 usuwa powielenie formularza niezbilansowanego dekretu.
+Plan i kod utrzymują jednolitą strukturę w jednym projekcie:
+- REST API: 16 przypadków (8 Aleksander + 8 Łukasz),
+- Frontend UI: 8 przypadków (4 Aleksander + 4 Łukasz),
+- BDD (Cucumber / Gherkin): min. 3 przypadki na osobę (aktualnie 4 zaimplementowane dla Aleksandra — 6 wykonań z `Scenario Outline`, oraz gotowa architektura i szablon dla Łukasza).
 
-Weryfikacja statyczna potwierdza zgodność rejestru, kodu, Markdown i DOCX.
-Rzeczywiste wykonanie, zdawalność i defekty są raportowane osobno. W bieżącym
-środowisku brakuje pytest/httpx/playwright, więc nowej suity Pythona nie zebrano
-ani nie wykonano. Dawne wyniki runnera JavaScript nie są wynikami wersji Pythona.
-Wymagane jest uruchomienie na osiągalnym ERP i sprawdzenie raportu HTML.
-
-Status i dowody: `reports/RAPORT_ZADANIE_3.md`, `reports/UI_ZADANIE_3_WERYFIKACJA.json`.
-Pozostałe prace: `TODO.md`. Generator: `python tools/build-test-plan.py`;
-bez zależności Word: `python tools/build-test-plan.py --markdown-only`.
-Historyczne propozycje przypadków zadania 1 w ogólnym DOCX są oznaczone jako takie;
-obecny katalog implementacji jest w rozdziałach 18-19 tego dokumentu.
+Weryfikacja statyczna (`python tools/check-test-plan.py`) kontroluje spójność rejestru `docs/test_cases.json`,
+plików `.feature`, funkcji w Pytest, dokumentacji Markdown oraz plików `.docx` (wraz z niezmiennością stylów Worda).
+Generator dokumentacji: `python tools/build-test-plan.py`.
