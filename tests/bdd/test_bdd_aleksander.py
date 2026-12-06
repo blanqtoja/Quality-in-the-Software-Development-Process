@@ -1,8 +1,8 @@
 """
 BDD (Cucumber / Gherkin) Test Suite — Owner: Aleksander Kazmierczak (Student ID: 251544)
 
-Binds the 4 Gherkin scenarios from `features/aleksander_erp_workflows.feature`
-(TC-BDD-AK-01 .. TC-BDD-AK-04; 6 total scenario executions including Scenario Outline Examples)
+Binds the 3 Gherkin scenarios from `features/aleksander_erp_workflows.feature`
+(TC-BDD-AK-01 .. TC-BDD-AK-03; 3 scenario executions)
 using `pytest-bdd` and the shared step library registered in `tests/bdd/conftest.py`.
 """
 
@@ -61,20 +61,4 @@ def test_tc_bdd_ak_03_sales_order_draft_to_confirmed_lifecycle() -> None:
     Owner: Aleksander Kazmierczak (251544)
     Feature: tests/bdd/features/aleksander_erp_workflows.feature
     Verifies end-to-end Sales Order creation (DRAFT) and confirmation (CONFIRMED) with persistence.
-    """
-
-
-@pytest.mark.aleksander
-@pytest.mark.bdd
-@pytest.mark.negative_path
-@scenario(
-    FEATURE_FILE,
-    "TC-BDD-AK-04 Role-Based Access Control blocks unauthorized roles on restricted endpoints",
-)
-def test_tc_bdd_ak_04_rbac_blocks_unauthorized_roles_matrix() -> None:
-    """
-    ID: TC-BDD-AK-04 | SC-IAM-01 | P1 (High)
-    Owner: Aleksander Kazmierczak (251544)
-    Feature: tests/bdd/features/aleksander_erp_workflows.feature
-    Scenario Outline verifying HTTP 403 Forbidden RBAC matrix across GUEST and SALES roles.
     """

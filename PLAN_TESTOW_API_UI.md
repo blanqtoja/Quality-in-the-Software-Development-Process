@@ -2,10 +2,10 @@
 
 ## 1. Zakres, źródła i wymagania
 
-Stan na 05.12.2026. Zespół: Aleksander Kaźmierczak (251544), Łukasz Murza (251592).
-Wspólny katalog testów w jednym repozytorium obejmuje obecnie **16 API + 8 UI + 4 BDD**
-(dla BDD: 4 scenariusze Aleksandra Kaźmierczaka — 6 wykonań z uwzględnieniem `Scenario Outline` + gotowa
-architektura i biblioteka kroków dla min. 3 scenariuszy Łukasza Murzy).
+Stan na 06.12.2026. Zespół: Aleksander Kaźmierczak (251544), Łukasz Murza (251592).
+Wspólny katalog testów w jednym repozytorium obejmuje obecnie **16 API + 8 UI + 6 BDD**.
+Warstwa BDD to 6 przypadków / 8 wykonań, z uwzględnieniem wierszy `Examples` w `Scenario Outline`
+(Aleksander Kaźmierczak: 3 przypadki / 3 wykonania; Łukasz Murza: 3 przypadki / 5 wykonań).
 
 Podstawa:
 - zadanie 1 (scenariusze `SC-*` w `Plan_Testow_ERPSystem_Nowy.docx`),
@@ -71,11 +71,14 @@ układzie siedmiu kolumn przy zachowaniu bazowych definicji stylów `word/styles
 | **TC-BDD-AK-01** | Aleksander Kaźmierczak (251544) | **P0** (Krytyczny) | Gherkin `Scenario` — `aleksander_erp_workflows.feature`<br>*(Happy Path — Księga Główna i Uzgodnienie)* | 1. Dostępne API systemu ERP (`Given the ERP API is available`).<br>2. Użytkownik uwierzytelniony jako `ACCOUNTANT`.<br>3. Zapisany początkowy stan zbilansowanego bilansu próbnego (`GET /api/ledger/trial-balance`). | Dekret zostaje zaksięgowany (`POSTED`), bilans próbny rośnie symetrycznie o `450.0000`, a raport uzgodnienia potwierdza spójność podksiąg z Księgą Główną. | 1. **Given** uwierzytelnij rolę `ACCOUNTANT` i zapisz bazowe sumy bilansu próbnego.<br>2. **When** zaksięguj dekret ręczny: Winien `1010` = `450.0000`, Ma `3100` = `450.0000`.<br>3. **Then** sprawdź status HTTP `201` oraz dekret ze statusem `POSTED` i sumą `450.0000` (`Decimal`).<br>4. **And** sprawdź przyrost obu sum bilansu próbnego o `450.0000` przy zachowaniu `balanced == True`.<br>5. **And** potwierdź zdrowy stan raportu uzgodnienia (`GET /api/reporting/reconciliation`). |
 | **TC-BDD-AK-02** | Aleksander Kaźmierczak (251544) | **P0** (Krytyczny) | Gherkin `Scenario` — `aleksander_erp_workflows.feature`<br>*(Negative Path — Odrzucenie 422 i Rollback)* | 1. Dostępne API systemu ERP.<br>2. Użytkownik uwierzytelniony jako `ACCOUNTANT`.<br>3. Zapisane sumy bazowe bilansu próbnego przed próbą księgowania. | Asymetryczny dekret zostaje atomowo odrzucony (`422`), a stan Księgi Głównej pozostaje nienaruszony (brak zapisu). | 1. **Given** uwierzytelnij rolę `ACCOUNTANT` i zapisz bazowe sumy bilansu próbnego.<br>2. **When** spróbuj zaksięgować niezbilansowany dekret: Winien `1010` = `250.0000`, Ma `4100` = `190.0000`.<br>3. **Then** zweryfikuj odrzucenie żądania kontraktem RFC 9457 (`status == 422`, `title == "Unprocessable Entity"` / `"Unprocessable Content"`).<br>4. **And** pobierz bilans próbny i potwierdź brak zmiany sum `totalDebit` i `totalCredit`. |
 | **TC-BDD-AK-03** | Aleksander Kaźmierczak (251544) | **P1** (Wysoki) | Gherkin `Scenario` — `aleksander_erp_workflows.feature`<br>*(Happy Path — Cykl Order-to-Cash: DRAFT → CONFIRMED)* | 1. Dostępne API systemu ERP.<br>2. W Master Data istnieją aktywny kontrahent oraz magazynowany surowiec utworzone krokiem `Given`.<br>3. Użytkownik uwierzytelniony jako `SALES`. | Zamówienie sprzedaży przechodzi poprawnie z `DRAFT` do `CONFIRMED` i jest trwale zapisane z zamówioną ilością `5.000000`. | 1. **Given** utwórz aktywnego kontrahenta oraz surowiec w Master Data i zaloguj rolę `SALES`.<br>2. **When** utwórz zamówienie sprzedaży na ilość `5.000000` w cenie jednostkowej `120.0000`.<br>3. **Then** zweryfikuj status HTTP `201` i status zamówienia `DRAFT`.<br>4. **When** zatwierdź utworzone zamówienie (`POST /api/sales/sales-orders/{id}/confirm`).<br>5. **Then** zweryfikuj status HTTP `200`, przejście statusu na `CONFIRMED` oraz trwałość w `GET /api/sales/sales-orders/{id}`. |
-| **TC-BDD-AK-04** | Aleksander Kaźmierczak (251544) | **P1** (Wysoki) | Gherkin `Scenario Outline` (`Examples`: 3 przypadki) — `aleksander_erp_workflows.feature`<br>*(Negative Path — Macierz RBAC 403 Forbidden)* | 1. Dostępne API systemu ERP z aktywną kontrolą dostępu RBAC.<br>2. Konta demonstracyjne nieposiadające uprawnień `ADMIN`: `GUEST` oraz `SALES`. | Wszystkie 3 kombinacje z tabeli `Examples` zostają zablokowane kodem `403 Forbidden` bez ujawnienia danych i bez modyfikacji bazy. | 1. **Given** uwierzytelnij klienta jako rolę `<role>` z tabeli `Examples` (`GUEST`, `SALES`).<br>2. **When** wyślij żądanie `<method>` pod chroniony zasób `<endpoint>` (`GET /api/audit`, `POST /api/masterdata/partners`).<br>3. **Then** zweryfikuj odrzucenie w standardzie RFC 9457 (`status == 403`, `title == "Forbidden"`, opis zawiera `permission`). |
 
 ## 7. Przypadki BDD (Cucumber / Gherkin) - Łukasz Murza
 
-Szablon pliku Gherkin (`tests/bdd/features/lukasz_erp_workflows.feature`) oraz moduł wiążący (`tests/bdd/test_bdd_lukasz.py`) wraz ze wspólną biblioteką kroków (`tests/bdd/steps/`) są gotowe do dopisania min. 3 scenariuszy przez drugą osobę (seria `TC-BDD-LM-XX`).
+| ID | Kto odpowiada | Priorytet | Metoda / Endpoint, widok UI lub scenariusz BDD | Warunki wstępne | Warunki końcowe | Kroki jakie będą wykonane |
+|---|---|---|---|---|---|---|
+| **TC-BDD-LM-01** | Łukasz Murza (251592) | **P1** (Wysoki) | Gherkin `Scenario` — `lukasz_erp_workflows.feature`<br>*(Happy Path — Zamówienie zakupu w statusie DRAFT)* | 1. Dostępne API systemu ERP (`Given the ERP API is available`).<br>2. W Master Data istnieją aktywny dostawca oraz magazynowany surowiec utworzone wspólnym krokiem `Given`.<br>3. Użytkownik uwierzytelniony jako `WAREHOUSE`. | Zamówienie zakupu jest zapisane w statusie `DRAFT`, a jego odczyt po ID zwraca właściwego dostawcę i dokładnie jedną pozycję z oczekiwanym surowcem, ilością `10.000000` i ceną `25.0000`. | 1. **Given** utwórz aktywnego dostawcę i magazynowany surowiec w Master Data, a następnie uwierzytelnij rolę `WAREHOUSE`.<br>2. **When** utwórz zamówienie zakupu (`POST /api/purchasing/purchase-orders`) na ilość `10.000000` w cenie jednostkowej `25.0000`.<br>3. **Then** sprawdź status HTTP `201`, schemat `PurchaseOrderResponseModel`, status zamówienia `DRAFT` i powiązanie z utworzonym dostawcą.<br>4. **And** pobierz zamówienie (`GET /api/purchasing/purchase-orders/{id}`) i sprawdź status HTTP `200`, identyfikator, status `DRAFT`, dostawcę oraz jedyną pozycję: surowiec, ilość `10.000000` i cenę `25.0000` (`Decimal`). |
+| **TC-BDD-LM-02** | Łukasz Murza (251592) | **P1** (Wysoki) | Gherkin `Scenario` — `lukasz_erp_workflows.feature`<br>*(Negative Path — Powtórzone SKU, 409 Conflict)* | 1. Dostępne API systemu ERP.<br>2. Użytkownik uwierzytelniony jako `ADMIN`.<br>3. Towar z unikatowym SKU utworzony w kroku `Given` (`201`), z zapamiętanymi ID, SKU i nazwą. | Drugie żądanie zostaje odrzucone kodem `409 Conflict`, a odczyt po SKU nadal zwraca oryginalny towar z niezmienionymi ID, SKU i nazwą. | 1. **Given** uwierzytelnij rolę `ADMIN`, utwórz towar `BDD Original Steel S235` z unikatowym SKU i sprawdź status HTTP `201`.<br>2. **When** wyślij poprawne strukturalnie żądanie `POST /api/masterdata/items` z tym samym SKU i nazwą `BDD Duplicate Steel S355`.<br>3. **Then** sprawdź odrzucenie zgodne z RFC 9457 (`status == 409`, `title == "Conflict"`, niepusty `detail`) oraz typ odpowiedzi `application/problem+json`.<br>4. **And** pobierz towar (`GET /api/masterdata/items/by-sku?sku=<sku>`) i sprawdź status HTTP `200`, schemat `ItemResponseModel` oraz oryginalne ID, SKU i nazwę. |
+| **TC-BDD-LM-03** | Łukasz Murza (251592) | **P1** (Wysoki) | Gherkin `Scenario Outline` (`Examples`: 3 przypadki) — `lukasz_erp_workflows.feature`<br>*(Negative Path — Macierz RBAC 403 Forbidden)* | 1. Dostępne API systemu ERP z aktywną kontrolą dostępu RBAC.<br>2. Konta demonstracyjne nieposiadające uprawnień `ADMIN`: `GUEST` oraz `SALES`. | Każda z 3 kombinacji z tabeli `Examples` zwraca odpowiedź `403 Forbidden` zgodną z kontraktem błędu RFC 9457: `status == 403`, `title == "Forbidden"` i `detail` zawierający `permission`. | 1. **Given** uwierzytelnij klienta jako rolę `<role>` z tabeli `Examples` (`GUEST`, `SALES`).<br>2. **When** wyślij żądanie `<method>` pod chroniony zasób `<endpoint>` (`GET /api/audit`, `POST /api/masterdata/partners`).<br>3. **Then** zweryfikuj odrzucenie w standardzie RFC 9457 (`status == 403`, `title == "Forbidden"`, opis zawiera `permission`). |
 
 ## 8. Wspólna architektura (API, UI, BDD / Cucumber) i wykonanie
 
@@ -90,8 +93,8 @@ opartym o stos **Python + pytest + pytest-bdd (Gherkin/Cucumber) + Playwright + 
   - `conftest.py` — fixtura `bdd_context`, hook `pytest_bdd_apply_tag` dla tagów `@TC-BDD-*` oraz automatyczna rejestracja kroków,
   - `steps/` — współdzielone, reużywalne kroki `Given/When/Then` podzielone domenowo:
     `auth_steps.py`, `masterdata_steps.py`, `ledger_steps.py`, `sales_purchasing_steps.py`, `assertion_steps.py`,
-  - `features/aleksander_erp_workflows.feature` & `test_bdd_aleksander.py` — 4 scenariusze Aleksandra (`TC-BDD-AK-01..04`, w tym `Background` i `Scenario Outline` z tabelą `Examples`),
-  - `features/lukasz_erp_workflows.feature` & `test_bdd_lukasz.py` — gotowy szablon i dokumentacja dostępnych kroków dla Łukasza (`TC-BDD-LM-01..03+`).
+  - `features/aleksander_erp_workflows.feature` & `test_bdd_aleksander.py` — Aleksander Kaźmierczak: 3 przypadki / 3 wykonania (TC-BDD-AK-01, TC-BDD-AK-02, TC-BDD-AK-03),
+  - `features/lukasz_erp_workflows.feature` & `test_bdd_lukasz.py` — Łukasz Murza: 3 przypadki / 5 wykonań (TC-BDD-LM-01, TC-BDD-LM-02, TC-BDD-LM-03).
 
 ```powershell
 python -m pip install -r requirements-test.txt
@@ -142,14 +145,18 @@ jak i oficjalny raport w formacie **Cucumber JSON** (`--cucumber-json reports/cu
 | TC-BDD-AK-01 | BDD | SC-GL-01 | Scenariusz BDD Cucumber weryfikujący podwójny zapis, przyrost bilansu próbnego i raport uzgodnienia (SC-GL-01 / SC-REP-01). | `tests/bdd/test_bdd_aleksander.py::test_tc_bdd_ak_01_balanced_journal_entry_preserves_reconciliation` |
 | TC-BDD-AK-02 | BDD | SC-GL-01 | Scenariusz BDD Cucumber weryfikujący atomowe odrzucenie niezbilansowanego zapisu księgowego i niezmienność bilansu. | `tests/bdd/test_bdd_aleksander.py::test_tc_bdd_ak_02_unbalanced_journal_entry_rejected_atomically` |
 | TC-BDD-AK-03 | BDD | SC-O2C-01 | Scenariusz BDD Cucumber pokrywający cykl tworzenia i zatwierdzania zamówienia sprzedaży (początek procesu O2C). | `tests/bdd/test_bdd_aleksander.py::test_tc_bdd_ak_03_sales_order_draft_to_confirmed_lifecycle` |
-| TC-BDD-AK-04 | BDD | SC-IAM-01 | Parametryzowany scenariusz BDD (`Scenario Outline` + `Examples`) weryfikujący macierz uprawnień RBAC dla chronionych zasobów. | `tests/bdd/test_bdd_aleksander.py::test_tc_bdd_ak_04_rbac_blocks_unauthorized_roles_matrix` |
+| TC-BDD-LM-01 | BDD | SC-P2P-01 | Utworzenie i odczyt zamówienia zakupu w statusie `DRAFT`; bez zatwierdzenia, przyjęcia towaru, faktury i płatności. | `tests/bdd/test_bdd_lukasz.py::test_tc_bdd_lm_01_warehouse_creates_draft_purchase_order` |
+| TC-BDD-LM-02 | BDD | SC-ERR-01 | Kontrakt błędu RFC 9457 dla `409 Conflict` przy powtórzonym SKU oraz niezmienione ID, SKU i nazwa oryginalnego towaru po odrzuceniu żądania. | `tests/bdd/test_bdd_lukasz.py::test_tc_bdd_lm_02_duplicate_sku_rejected_original_item_preserved` |
+| TC-BDD-LM-03 | BDD | SC-IAM-01 | Odmowa dostępu `403 Forbidden` i kontrakt błędu RFC 9457 dla trzech kombinacji roli i zasobu (`Scenario Outline` + `Examples`); nie pełna macierz uprawnień RBAC. | `tests/bdd/test_bdd_lukasz.py::test_tc_bdd_lm_03_rbac_blocks_unauthorized_roles_matrix` |
 
 ## 10. Kryteria wyjścia, metryki i artefakty
 
 Plan i kod utrzymują jednolitą strukturę w jednym projekcie:
 - REST API: 16 przypadków (8 Aleksander + 8 Łukasz),
 - Frontend UI: 8 przypadków (4 Aleksander + 4 Łukasz),
-- BDD (Cucumber / Gherkin): min. 3 przypadki na osobę (aktualnie 4 zaimplementowane dla Aleksandra — 6 wykonań z `Scenario Outline`, oraz gotowa architektura i szablon dla Łukasza).
+- BDD (Cucumber / Gherkin): 6 przypadków / 8 wykonań (Aleksander Kaźmierczak: 3 przypadki / 3 wykonania; Łukasz Murza: 3 przypadki / 5 wykonań).
+
+Minimum BDD na osobę: Aleksander Kaźmierczak 3 z wymaganych 3 (spełnione); Łukasz Murza 3 z wymaganych 3 (spełnione).
 
 Weryfikacja statyczna (`python tools/check-test-plan.py`) kontroluje spójność rejestru `docs/test_cases.json`,
 plików `.feature`, funkcji w Pytest, dokumentacji Markdown oraz plików `.docx` (wraz z niezmiennością stylów Worda).

@@ -88,6 +88,7 @@ def when_admin_creates_partner_in_ui(
     )
 
 
+@given(parsers.parse('the admin creates an item named "{name}" with standard cost "{cost}" via API'))
 @when(parsers.parse('the admin creates an item named "{name}" with standard cost "{cost}" via API'))
 def when_admin_creates_item_via_api(
     name: str,
@@ -102,6 +103,36 @@ def when_admin_creates_item_via_api(
     bdd_context.last_response = resp
     if resp.status_code == 201:
         bdd_context.created_item = assert_valid_model(resp, ItemResponseModel, expected_status=201)
+
+
+@when(parsers.parse('the admin submits another item named "{name}" with the SKU of the created item'))
+def when_admin_submits_duplicate_sku(
+    name: str,
+    data_factory: type[TestDataFactory],
+    bdd_context: BddScenarioContext,
+) -> None:
+    """Posts a structurally valid item reusing an existing SKU; `created_item` stays the original."""
+    client = bdd_context.require_client()
+    original = bdd_context.created_item
+    assert original is not None, "Create an item before submitting a duplicate SKU"
+    assert name != original.name, "The duplicate must have a different name than the original item"
+    bdd_context.last_response = client.post(
+        "/api/masterdata/items",
+        json=data_factory.item_payload(sku=original.sku, name=name),
+    )
+
+
+@then("looking up the SKU returns the originally created item with unchanged ID, SKU, and name")
+def then_original_item_unchanged(bdd_context: BddScenarioContext) -> None:
+    """Performs GET /api/masterdata/items/by-sku and compares the result with the original item."""
+    client = bdd_context.require_client()
+    original = bdd_context.created_item
+    assert original is not None, "No item stored in scenario context"
+    resp = client.get("/api/masterdata/items/by-sku", params={"sku": original.sku})
+    fetched = assert_valid_model(resp, ItemResponseModel, expected_status=200)
+    assert fetched.id == original.id
+    assert fetched.sku == original.sku
+    assert fetched.name == original.name
 
 
 @then(

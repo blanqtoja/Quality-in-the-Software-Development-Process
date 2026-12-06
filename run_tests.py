@@ -7,7 +7,7 @@ and selecting the test layer (`api` / `frontend` / `bdd` / `all`), automatically
 a self-contained HTML report and (for BDD runs) an official Cucumber JSON report.
 
 Usage examples:
-    python run_tests.py                                   # Runs Aleksander's API (8) + UI (4) + BDD (4) tests
+    python run_tests.py                                   # Runs Aleksander's API (8) + UI (4) + BDD (3) tests
     python run_tests.py --layer bdd                       # Runs Aleksander's BDD (Cucumber) scenarios
     python run_tests.py --layer frontend                  # Runs Aleksander's 4 Frontend E2E tests
     python run_tests.py --layer api                       # Runs Aleksander's 8 REST API tests

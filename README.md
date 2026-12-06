@@ -2,7 +2,7 @@
 
 Projekt korzysta z jednego wspólnego stosu **Python + pytest + pytest-bdd (Cucumber / Gherkin) + Playwright + HTTPX + Pydantic**, z współdzielonym Page Object Model w `tests/pages/` oraz reużywalną biblioteką kroków BDD w `tests/bdd/steps/`.
 
-Łączny aktualny katalog zespołu: **16 API + 8 UI + 4 BDD Aleksandra** (6 wykonań z uwzględnieniem `Scenario Outline`) + gotowa architektura i szablon BDD dla Łukasza (`TC-BDD-LM-01..03+`).
+Łączny aktualny katalog zespołu: **16 API + 8 UI + 6 BDD**. Warstwa BDD to 6 przypadków / 8 wykonań z uwzględnieniem `Scenario Outline`: Aleksander 3 przypadki / 3 wykonania, Łukasz 3 przypadki / 5 wykonań. Obie osoby spełniają minimum zadania 5 (3 przypadki BDD na osobę).
 
 - [Nadrzędny Plan Testów](PLAN_TESTOW_API_UI.md)
 - [Wspólny katalog przypadków](PRZYPADKI_TESTOWE_API.md)
@@ -29,11 +29,14 @@ python run_tests.py --suite aleksander --layer bdd
 # Alias --layer cucumber:
 python run_tests.py --suite aleksander --layer cucumber
 
-# Uruchomienie scenariuszy BDD drugiej osoby (Łukasz):
+# Uruchomienie scenariuszy BDD Łukasza:
 python run_tests.py --suite lukasz --layer bdd
 
 # Uruchomienie wszystkich testów BDD zespołu przeciwko działającemu serwerowi Java:
 python run_tests.py --suite all --layer bdd --backend-mode live --base-url http://localhost:8080
+
+# Weryfikacja całej warstwy BDD na atrapie referencyjnej (z tego raportu generator odczytuje statusy BDD):
+python run_tests.py --suite all --layer bdd --backend-mode reference --html-report reports/bdd_task5_final.html --cucumber-json reports/bdd_task5_final.json
 ```
 
 ## 3. Architektura BDD (`tests/bdd/`) dla obu członków zespołu
@@ -49,10 +52,10 @@ tests/bdd/
 │   ├── sales_purchasing_steps.py           # Cykl Sales Orders (DRAFT -> CONFIRMED) oraz Purchase Orders
 │   └── assertion_steps.py                  # Asercje HTTP, RFC 9457 ProblemDetail oraz 403 UI
 ├── features/
-│   ├── aleksander_erp_workflows.feature    # 4 scenariusze (TC-BDD-AK-01..04, w tym Scenario Outline)
-│   └── lukasz_erp_workflows.feature        # Szablon Gherkin z listą gotowych kroków dla Łukasza
+│   ├── aleksander_erp_workflows.feature    # 3 scenariusze (TC-BDD-AK-01..03)
+│   └── lukasz_erp_workflows.feature        # 3 scenariusze (TC-BDD-LM-01..03, w tym Scenario Outline) i lista wspólnych kroków
 ├── test_bdd_aleksander.py                  # Powiązanie scenariuszy Aleksandra
-└── test_bdd_lukasz.py                      # Gotowy szablon powiązania scenariuszy Łukasza
+└── test_bdd_lukasz.py                      # Powiązanie scenariuszy Łukasza
 ```
 
 ### Zakres BDD Aleksandra Kaźmierczaka (`251544`)
@@ -62,7 +65,14 @@ tests/bdd/
 | **TC-BDD-AK-01** | SC-GL-01 / SC-REP-01 | `Scenario` (Happy Path) | Zbilansowany dekret ręczny (`450.0000`) utrzymuje równowagę bilansu i uzgodnienia |
 | **TC-BDD-AK-02** | SC-GL-01 | `Scenario` (Negative Path) | Niezbilansowany dekret zostaje odrzucony (`422` RFC 9457) bez zmiany bilansu |
 | **TC-BDD-AK-03** | SC-O2C-01 | `Scenario` (Happy Path) | Pełne przejście zamówienia sprzedaży `DRAFT -> CONFIRMED` z weryfikacją trwałości |
-| **TC-BDD-AK-04** | SC-IAM-01 | `Scenario Outline` (`Examples`: 3) | Macierz RBAC (`403 Forbidden`) blokująca role `GUEST` i `SALES` na chronionych zasobach |
+
+### Zakres BDD Łukasza Murzy (`251592`)
+
+| ID | Scenariusz | Typ Gherkin | Cel |
+|---|---|---|---|
+| **TC-BDD-LM-01** | SC-P2P-01 | `Scenario` (Happy Path) | Operator magazynu tworzy zamówienie zakupu w statusie `DRAFT`; odczyt po ID potwierdza dostawcę i pozycję |
+| **TC-BDD-LM-02** | SC-ERR-01 | `Scenario` (Negative Path) | Powtórzone SKU zostaje odrzucone (`409` RFC 9457), a oryginalny towar zachowuje ID, SKU i nazwę |
+| **TC-BDD-LM-03** | SC-IAM-01 | `Scenario Outline` (`Examples`: 3) | Odmowa dostępu (`403 Forbidden` RFC 9457) dla trzech kombinacji ról `GUEST` i `SALES` z chronionymi zasobami |
 
 ## 4. Uruchamianie testów API i UI
 

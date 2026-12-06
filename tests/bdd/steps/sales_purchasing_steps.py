@@ -120,3 +120,48 @@ def then_fetch_sales_order_confirms_state(
     assert fetched.status == expected_status
     assert len(fetched.lines) == 1
     assert_decimal_equal(fetched.lines[0].qtyOrdered, expected_qty, label="so.lines[0].qtyOrdered")
+
+
+@then(
+    parsers.parse('the purchase order has status "{expected_status}" and references the seeded supplier')
+)
+def then_purchase_order_has_status_and_supplier(
+    expected_status: str,
+    bdd_context: BddScenarioContext,
+) -> None:
+    """Asserts the created purchase order DTO status and its supplier reference."""
+    assert bdd_context.created_purchase_order is not None, "No purchase order stored in scenario context"
+    assert bdd_context.created_partner is not None, "No supplier stored in scenario context"
+    assert bdd_context.created_purchase_order.status == expected_status
+    assert bdd_context.created_purchase_order.partnerId == bdd_context.created_partner.id
+
+
+@then(
+    parsers.parse(
+        'retrieving the purchase order by ID confirms status "{expected_status}", the seeded supplier, '
+        'and a single line for the seeded item with quantity "{expected_qty}" at unit price "{expected_price}"'
+    )
+)
+def then_fetch_purchase_order_confirms_state(
+    expected_status: str,
+    expected_qty: str,
+    expected_price: str,
+    bdd_context: BddScenarioContext,
+) -> None:
+    """Performs GET /api/purchasing/purchase-orders/{id} to confirm the persisted header and line."""
+    client = bdd_context.require_client()
+    created = bdd_context.created_purchase_order
+    assert created is not None, "No purchase order stored in scenario context"
+    assert bdd_context.created_partner is not None, "No supplier stored in scenario context"
+    assert bdd_context.created_item is not None, "No item stored in scenario context"
+
+    resp = client.get(f"/api/purchasing/purchase-orders/{created.id}")
+    fetched = assert_valid_model(resp, PurchaseOrderResponseModel, expected_status=200)
+    assert fetched.id == created.id
+    assert fetched.status == expected_status
+    assert fetched.partnerId == bdd_context.created_partner.id
+    assert len(fetched.lines) == 1
+    line = fetched.lines[0]
+    assert line.itemId == bdd_context.created_item.id
+    assert_decimal_equal(line.qtyOrdered, expected_qty, label="po.lines[0].qtyOrdered")
+    assert_decimal_equal(line.unitPrice, expected_price, label="po.lines[0].unitPrice")

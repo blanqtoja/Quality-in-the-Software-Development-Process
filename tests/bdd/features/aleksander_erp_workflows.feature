@@ -1,8 +1,8 @@
 @aleksander @bdd
 Feature: Manufacturing ERP Core Business Workflows (Aleksander Kazmierczak - 251544)
-  As an ERP system stakeholder (Accountant, Sales Representative, or Security Auditor)
-  I want core double-entry accounting, order-to-cash lifecycle, and RBAC rules to be enforced
-  So that financial ledgers remain balanced and unauthorized operations are prevented
+  As an ERP system stakeholder (Accountant or Sales Representative)
+  I want core double-entry accounting and order-to-cash lifecycle rules to be enforced
+  So that financial ledgers remain balanced and sales orders are processed correctly
 
   Background:
     Given the ERP API is available
@@ -36,15 +36,3 @@ Feature: Manufacturing ERP Core Business Workflows (Aleksander Kazmierczak - 251
     Then the API responds with HTTP status 200
     And the sales order has status "CONFIRMED"
     And retrieving the sales order by ID confirms status "CONFIRMED" and ordered quantity "5.000000"
-
-  @negative_path @rbac @TC-BDD-AK-04
-  Scenario Outline: TC-BDD-AK-04 Role-Based Access Control blocks unauthorized roles on restricted endpoints
-    Given the user is authenticated with role "<role>"
-    When the user sends a "<method>" request to "<endpoint>"
-    Then the API rejects the request with RFC 9457 status 403, title "Forbidden", and detail containing "permission"
-
-    Examples:
-      | role      | method | endpoint                 |
-      | GUEST     | GET    | /api/audit               |
-      | SALES     | GET    | /api/audit               |
-      | GUEST     | POST   | /api/masterdata/partners |

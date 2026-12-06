@@ -5,13 +5,14 @@ and Web UI security guards.
 
 from __future__ import annotations
 
-from pytest_bdd import parsers, then
+from pytest_bdd import given, parsers, then
 
 from tests.assertions import assert_problem_detail, assert_status_code
 from tests.bdd.context import BddScenarioContext
 from tests.pages import AuditPage
 
 
+@given(parsers.parse("the API responds with HTTP status {expected_status:d}"))
 @then(parsers.parse("the API responds with HTTP status {expected_status:d}"))
 def then_api_status_code(
     expected_status: int,
@@ -61,6 +62,19 @@ def then_api_rejects_with_problem_detail_substring(
         expected_status=expected_status,
         expected_title=expected_title,
         detail_contains=substring,
+    )
+
+
+@then(parsers.parse('the error response has media type "{expected_media_type}"'))
+def then_error_response_media_type(
+    expected_media_type: str,
+    bdd_context: BddScenarioContext,
+) -> None:
+    """Asserts the exact media type (the shared RFC 9457 assertion also accepts application/json)."""
+    content_type = bdd_context.require_response().headers.get("content-type", "")
+    media_type = content_type.split(";")[0].strip().lower()
+    assert media_type == expected_media_type, (
+        f"Expected media type '{expected_media_type}', got: '{content_type}'"
     )
 
 
