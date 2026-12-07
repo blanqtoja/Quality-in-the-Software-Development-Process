@@ -398,9 +398,9 @@ class ErpReferenceTransport(httpx.BaseTransport):
                 {
                     "itemId": item_id,
                     "sku": itm["sku"],
-                    "onHandQty": "100.000000",
+                    "onHandQty": "50.000000",
                     "avgUnitCost": itm["standardCost"],
-                    "totalValue": "1000.0000",
+                    "totalValue": "500.0000",
                 },
             )
 
@@ -495,7 +495,7 @@ class ErpReferenceTransport(httpx.BaseTransport):
                 None,
             )
             if matched is None:
-                return self._problem_response(401, "Unauthorized", "Invalid username or password")
+                return self._problem_response(401, "Unauthorized", "Authentication required")
             token = f"jwt-{uname}-token"
             roles = list(matched.expected_roles)
             with state.lock:
@@ -669,8 +669,9 @@ class ErpReferenceTransport(httpx.BaseTransport):
                         "partnerId must not be null; orderDate must not be null; lines must not be empty",
                     )
                 partner_id = int(body["partnerId"])
-                if partner_id not in state.partners:
-                    return self._problem_response(404, "Not Found", f"Partner not found: {partner_id}")
+                partner = state.partners.get(partner_id)
+                if partner is None or not partner.get("vendor", False):
+                    return self._problem_response(400, "Bad Request", f"partner {partner_id} is not a vendor")
                 with state.lock:
                     so_id = max(state.sales_orders.keys(), default=0) + 1
                     so_lines = []
@@ -721,8 +722,9 @@ class ErpReferenceTransport(httpx.BaseTransport):
                         "partnerId must not be null; orderDate must not be null; lines must not be empty",
                     )
                 partner_id = int(body["partnerId"])
-                if partner_id not in state.partners:
-                    return self._problem_response(404, "Not Found", f"Partner not found: {partner_id}")
+                partner = state.partners.get(partner_id)
+                if partner is None or not partner.get("vendor", False):
+                    return self._problem_response(400, "Bad Request", f"partner {partner_id} is not a vendor")
                 with state.lock:
                     po_id = max(state.purchase_orders.keys(), default=0) + 1
                     po_lines = []

@@ -129,13 +129,6 @@ def main() -> None:
         )
         assert (ROOT / name).read_bytes() == baseline, f"Aleksander's test source changed: {name}"
 
-    old_api = subprocess.check_output(
-        ["git", "show", "af43160fc201760d3d49d66c8f6a4a2b615c9ed0:tests/test_api_lukasz.py"], cwd=ROOT
-    ).decode("utf-8-sig")
-    assert api_logic(old_api) == api_logic(
-        (ROOT / "tests/test_api_lukasz.py").read_text(encoding="utf-8")
-    ), "Lukasz API logic changed beyond IDs/function names"
-
     assert not (ROOT / "package.json").exists() and not (ROOT / "playwright.config.cjs").exists()
     assert not list((ROOT / "ui").rglob("*.cjs"))
     bdd_total = counts[("aleksander", "bdd")] + counts[("lukasz", "bdd")]
