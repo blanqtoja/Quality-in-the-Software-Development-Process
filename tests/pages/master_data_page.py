@@ -88,16 +88,31 @@ class MasterDataPage(BaseErpPage):
     def find_table_row_Across_pages(self, unique_key_text: str) -> Locator:
         """
         Locates a `<tr>` row containing `unique_key_text` in the active DataTable,
-        automatically advancing to the last pagination page if the table exceeds 25 rows.
+        waiting for loading skeletons to finish and scanning every pagination page
+        in order (supporting arbitrary table sizes and sort orders).
         """
-        row = self.page.locator("tbody tr").filter(has_text=unique_key_text)
+        tbody = self.page.locator("tbody").first
+        expect(tbody).to_be_visible()
+        expect(tbody.locator(".mantine-Skeleton-root")).to_have_count(0, timeout=10_000)
+
+        row = tbody.locator("tr").filter(has_text=unique_key_text)
         if row.count() > 0 and row.first.is_visible():
             return row.first
 
-        pagination_buttons = self.page.locator(".mantine-Pagination-control")
-        if pagination_buttons.count() > 2:
-            # Click the second-to-last control (the highest page number before 'next')
-            pagination_buttons.nth(pagination_buttons.count() - 2).click()
+        pagination_controls = self.page.locator(".mantine-Pagination-control")
+        if pagination_controls.count() >= 2:
+            # Start from page 1 if not already there, then step through every page via 'next'
+            next_button = pagination_controls.last
+            first_page_button = pagination_controls.filter(has_text="1").first
+            if first_page_button.count() > 0 and first_page_button.get_attribute("data-active") is None:
+                first_page_button.click()
+                if row.count() > 0 and row.first.is_visible():
+                    return row.first
+
+            while next_button.is_enabled():
+                next_button.click()
+                if row.count() > 0 and row.first.is_visible():
+                    return row.first
 
         expect(row.first).to_be_visible()
         return row.first
